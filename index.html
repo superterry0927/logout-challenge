@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>資訊過載挑戰 - 尋找登出鍵</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a1a;
+            color: white;
+            font-family: "Microsoft JhengHei", sans-serif;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            height: 90vh;
+            background: #fff;
+            border: 4px solid #333;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+        .timer-box {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255, 0, 0, 0.8);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 20px;
+            color: white;
+        }
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            pointer-events: auto;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            font-size: 18px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        .btn:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    <div id="ui-layer">
+        <div id="timer" class="timer-box">45s</div>
+        <div id="start-screen" class="overlay">
+            <h1>資訊過載挑戰</h1>
+            <p>在 45 秒內，從眼花撩亂的瀑布流中找到微小的「登出」按鈕並點擊它。</p>
+            <button class="btn" onclick="startGame()">開始挑戰</button>
+        </div>
+        <div id="fail-screen" class="overlay" style="display:none;">
+            <h1 style="color:#ff4444;">失敗！</h1>
+            <p>時間終了。你被困在資訊繭房中了...</p>
+            <button class="btn" onclick="startGame()">再試一次</button>
+        </div>
+        <div id="win-screen" class="overlay" style="display:none;">
+            <h1 style="color:#44ff44;">成功！</h1>
+            <p>你成功保持了清醒並找到了登出鍵。</p>
+            <button class="btn" onclick="startGame()">重新遊玩</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const timerDisplay = document.getElementById('timer');
+    const startScreen = document.getElementById('start-screen');
+    const failScreen = document.getElementById('fail-screen');
+    const winScreen = document.getElementById('win-screen');
+
+    let animationId;
+    let gameActive = false;
+    let timeLeft = 45;
+    let scrollPos = 0;
+    let objects = [];
+    let logoutBtn = { x: 0, y: 0, w: 50, h: 25 }; // 略微放大一點點以利點擊感
+
+    function resize() {
+        const container = document.getElementById('game-container');
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function initObjects() {
+        objects = [];
+        const totalHeight = 5000;
+        for(let i=0; i<300; i++) {
+            objects.push({
+                x: Math.random() * (canvas.width - 100),
+                y: Math.random() * totalHeight,
+                w: 50 + Math.random() * 150,
+                h: 30 + Math.random() * 100,
+                type: Math.random() > 0.5 ? 'ad' : 'text',
+                color: `hsl(${Math.random() * 360}, 70%, 85%)`,
+                content: ['特價中!', '廣告', '熱門影片', '99+ 通知', '你有一封信'].sort(() => Math.random() - 0.5)[0]
+            });
+        }
+        logoutBtn.x = 20 + Math.random() * (canvas.width - 70);
+        logoutBtn.y = 1000 + Math.random() * (totalHeight - 1500);
+    }
+
+    function startGame() {
+        gameActive = true;
+        timeLeft = 45;
+        scrollPos = 0;
+        startScreen.style.display = 'none';
+        failScreen.style.display = 'none';
+        winScreen.style.display = 'none';
+        initObjects();
+        lastTime = performance.now();
+        requestAnimationFrame(update);
+    }
+
+    function endGame(result) {
+        gameActive = false;
+        cancelAnimationFrame(animationId);
+        if (result === 'win') winScreen.style.display = 'flex';
+        else failScreen.style.display = 'flex';
+    }
+
+    let lastTime = 0;
+    function update(time) {
+        if (!gameActive) return;
+        const deltaTime = (time - lastTime) / 1000;
+        lastTime = time;
+        timeLeft -= deltaTime;
+        timerDisplay.innerText = Math.max(0, Math.ceil(timeLeft)) + 's';
+        if (timeLeft <= 0) {
+            endGame('fail');
+            return;
+        }
+        scrollPos += 3.0; 
+        if (scrollPos > 4800) scrollPos = 0;
+        draw();
+        animationId = requestAnimationFrame(update);
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        objects.forEach(obj => {
+            let drawY = obj.y - scrollPos;
+            if (drawY < -200) drawY += 5000;
+            if (drawY > canvas.height + 200) return;
+
+            if (obj.type === 'ad') {
+                ctx.fillStyle = obj.color;
+                ctx.fillRect(obj.x, drawY, obj.w, obj.h);
+                ctx.fillStyle = '#333';
+                ctx.font = '12px Arial';
+                ctx.fillText(obj.content, obj.x + 5, drawY + 20);
+            } else {
+                ctx.fillStyle = '#ff0000';
+                ctx.beginPath();
+                ctx.arc(obj.x, drawY, 8, 0, Math.PI*2);
+                ctx.fill();
+                ctx.fillStyle = '#666';
+                ctx.font = '14px Arial';
+                ctx.fillText(obj.content, obj.x + 15, drawY + 5);
+            }
+        });
+
+        let targetY = logoutBtn.y - scrollPos;
+        if (targetY < -200) targetY += 5000;
+        ctx.fillStyle = '#f5f5f5';
+        ctx.fillRect(logoutBtn.x, targetY, logoutBtn.w, logoutBtn.h);
+        ctx.strokeStyle = '#ccc';
+        ctx.strokeRect(logoutBtn.x, targetY, logoutBtn.w, logoutBtn.h);
+        ctx.fillStyle = '#444';
+        ctx.font = 'bold 12px "Microsoft JhengHei"';
+        ctx.textAlign = 'center';
+        ctx.fillText('登出', logoutBtn.x + logoutBtn.w/2, targetY + 17);
+        ctx.textAlign = 'start';
+    }
+
+    canvas.addEventListener('mousedown', handlePointer);
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); handlePointer(e.touches[0]); });
+
+    function handlePointer(e) {
+        if (!gameActive) return;
+        const rect = canvas.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const mouseY = e.clientY - rect.top;
+        let targetY = logoutBtn.y - scrollPos;
+        if (targetY < -200) targetY += 5000;
+
+        if (mouseX >= logoutBtn.x && mouseX <= logoutBtn.x + logoutBtn.w && 
+            mouseY >= targetY && mouseY <= targetY + logoutBtn.h) {
+            endGame('win');
+        }
+    }
+</script>
+</body>
+</html>
